@@ -57,13 +57,12 @@ async def on_ready():
                 print(f'Failed to load {cog_name}: {e}')
 
 
-    # Sync slash commands
-    for guild in client.guilds:
-        try:
-            synced = await client.tree.sync(guild=discord.Object(id=guild.id))
-            print(f'Synced {len(synced)} commands to guild {guild.id} ({guild.name})')
-        except Exception as e:
-            print(f'Error syncing commands for guild {guild.id}: {e}')
+    # This will sync new servers if they are added while the bot is running. 
+    try:
+        synced = await client.tree.sync()
+        print(f'Synced {len(synced)} global commands')
+    except Exception as e:
+        print(f'Error syncing global commands: {e}')
 
 
     # Send Stats to API. 
@@ -71,6 +70,26 @@ async def on_ready():
 
 
     print(f"✅ Bot is live. Logged in as {client.user}")
+
+
+# This syncs the bot comamnds when a bot joins a new server, rather than having to wait an hour. 
+@client.event
+async def on_guild_join(guild):
+    try:
+        client.tree.copy_global_to(guild=guild)
+        synced = await client.tree.sync(guild=guild)
+        print(f'Synced {len(synced)} commands to new guild {guild.id} ({guild.name})')
+    except Exception as e:
+        print(f'Error syncing commands for new guild {guild.id}: {e}')
+
+
+# /forcesync command to force syncing in the event of an error.
+@client.command()
+@commands.is_owner()
+async def forcesync(ctx):
+    client.tree.copy_global_to(guild=ctx.guild)
+    synced = await client.tree.sync(guild=ctx.guild)
+    await ctx.send(f"Synced {len(synced)} commands to this server.")
 
 
 # ======================================
@@ -411,7 +430,7 @@ async def skip(ctx):
 
 
 # ======================================
-# Entry Point (please don't touuch this)
+# Entry Point (please don't touch this!)
 # ======================================
 if __name__ == "__main__":
     flask_thread = Thread(target=flask_app.run_flask)

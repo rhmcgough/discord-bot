@@ -11,6 +11,7 @@ async def init_db():
                 UserId TEXT PRIMARY KEY,
                 Xp INT DEFAULT 0,
                 Level INT DEFAULT 1
+                PRIMARY KEY (GuildID, UserID)
             )
         """)
 
@@ -29,7 +30,7 @@ async def init_db():
 # fetch the users level requirement
 async def req_xp(UserId):
     async with aiosqlite.connect("level.db" ) as connect:
-        async with connect.execute("SELECT Level FROM Users WHERE UserId = ?", (UserId,)) as cursor:
+        async with connect.execute("SELECT Level FROM Users WHERE GuildID = ? AND UserId = ?", (GuildID, UserId,)) as cursor:
             result = await cursor.fetchone()
 
             if result:
@@ -40,7 +41,7 @@ async def req_xp(UserId):
 # =================================
 # Add XP to User in Database
 # =================================
-async def add_xp(UserId, Amount):
+async def add_xp(GuildID, UserId, Amount):
     # Open a connection to the database for this operation
     async with aiosqlite.connect("level.db") as connect:
 

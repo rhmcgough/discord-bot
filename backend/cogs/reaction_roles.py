@@ -7,64 +7,51 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 from actionlogger import log_action
-import json
+import aiosqlite  # NEW: replaces json -- this is the async SQLite driver
 import os
 
 
+DB_PATH = 'data/reaction_roles.db'  # NEW: SQLite file instead of reaction_roles.json
+ 
+ 
 class reaction_roles(commands.Cog):
     def __init__(self, client):
         self.client = client
+        self.db = None
 
-        if not hasattr(self.client, 'reaction_role_messages'):
-            self.client.reaction_role_messages = {}
 
-        self.load_reaction_roles()
+    # Loading cog here. Changed to this to ensure that the DB opens safely. 
+    async def cog_load(self):
+        os.makedirs('data', exist_ok=True)
+        self.db = await aiosqlite.connect(DB_PATH)
 
+
+        await self.db.execute("""
+            CREATE TABLE IF NOT EXISTS reaction_roles (
+                guild_id   INTEGER NOT NULL,
+                message_id INTEGER NOT NULL,
+                emoji      TEXT    NOT NULL,
+                role_name  TEXT    NOT NULL,
+                PRIMARY KEY (message_id, emoji)
+            )
+        """)
+        await self.db.commit()
+        print(f"[reaction_roles.py] Connected to {DB_PATH}")
+ 
+    # Close the DB if the cog goes offline. 
+    async def cog_unload(self):
+        if self.db:
+            await self.db.close()
+ 
     @commands.Cog.listener()
     async def on_ready(self):
         print(f"[reaction_roles.py] Reaction Roles initiated.")
 
 
 # =================================
-# Storing Reaction Messages
-# =================================
-
-    # save_reaction_roles
-    def save_reaction_roles(self):
-
-        try:
-
-            with open('data/reaction_roles.json', 'w') as f:
-                json.dump(self.client.reaction_role_messages, f, indent=4)
-            
-            print(f"[reaction_roles.py] Storing Reaction Roles")
-        
-
-        except Exception as e:
-            print(f"[reaction_roles.py] Error storing reaction roles: {e}")
-
-    def load_reaction_roles(self):
-
-        if os.path.exists('data/reaction_roles.json'):
-            try:
-                with open('data/reaction_roles.json', 'r') as f:
-                    data = json.load(f)
-
-                    # Not at all familiar with json and how it works. Copied this from stack overflow. 
-                    self.client.reaction_role_messages = {int(k): v for k, v in data.items()}
-                print(f"[reaction_roles.py] Loaded {len(self.client.reaction_role_messages)} reaction role messages")
-            
-            except Exception as e:
-                print(f"[reaction_roles.py] Error loading reaction roles: {e}")
-                self.client.reaction_role_messages = {}
-        else:
-            print("[reaction_roles.py] No reaction_roles.json")
-
-
-# =================================
 # Creating Embed + Adding Reactions
 # =================================    
-
+ 
     # reaction_role()
     # 
     # embeds a message and stores reaction emojis in a json file. 
@@ -88,9 +75,7 @@ class reaction_roles(commands.Cog):
         embed = discord.Embed(title=title, description=description, color=discord.Color.blurple())
         message = await interaction.channel.send(embed=embed)
 
-        self.client.reaction_role_messages[message.id] = {}
-        self.save_reaction_roles()
-
+ 
         log_action(f'Created new reaction roles instance with message {message.id}')
         await interaction.followup.send(
             f"Reaction role message created!\n"
@@ -98,7 +83,7 @@ class reaction_roles(commands.Cog):
             f"To add roles, use `/addrole {message.id}` to add emoji-role pairs.",
             ephemeral=True
         )
-
+ 
     # add_role
     #
     # I configured this so that you can add and remove reactions from both bot and user messages. 
@@ -120,7 +105,7 @@ class reaction_roles(commands.Cog):
         
         try:
             msg_id = int(message_id)
-
+ 
             try:            
                 message = await interaction.channel.fetch_message(msg_id)
             
@@ -131,15 +116,17 @@ class reaction_roles(commands.Cog):
             
             await message.add_reaction(emoji)
 
-            if msg_id not in self.client.reaction_role_messages:
-                self.client.reaction_role_messages[msg_id] = {}
 
-            self.client.reaction_role_messages[msg_id][emoji] = role.name
-            self.save_reaction_roles()
 
+            await self.db.execute("""
+                INSERT OR REPLACE INTO reaction_roles (guild_id, message_id, emoji, role_name)
+                VALUES (?, ?, ?, ?)
+            """, (interaction.guild_id, msg_id, emoji, role.name))
+            await self.db.commit()
+ 
             log_action(f'Added an emoji for {role.mention} to {message_id}')
             await interaction.response.send_message(f"Successfully added {emoji} -> {role.mention}", ephemeral=True)
-
+ 
         # Wrong message ID
         except ValueError:
             await interaction.response.send_message("Message ID invalid. Check the message ID of your reaction message and try again.", ephemeral=True)
@@ -151,7 +138,7 @@ class reaction_roles(commands.Cog):
         # Unknown
         except Exception as e:
             await interaction.response.send_message(f"ERROR: Unknown error occured: {str(e)}", ephemeral=True)
-
+ 
 # =================================
 # Add / Remove Roles
 # =================================    
@@ -176,34 +163,39 @@ class reaction_roles(commands.Cog):
         if not guild:
             return
         
-        # Checks to see if this object has this method. If not, it'll escape early. 
-        # this shouldn't trigger unless you're messing with the file. 
-        if not hasattr(self.client, "reaction_role_messages"):
-            print(f"[reaction_roles.py] hasattr failed in on_raw_reaction_add(). Check program for logic errors and/or restart the bot")
+        # Error message. Replaced old has_attr() function. 
+        if not self.db:
+            print(f"[reaction_roles.py] self.db not set in on_raw_reaction_add(). Check program for logic errors and/or restart the bot")
             return
         
-        if payload.message_id not in self.client.reaction_role_messages:
+
+        async with self.db.execute("""
+            SELECT emoji, role_name FROM reaction_roles
+            WHERE guild_id = ? AND message_id = ?
+        """, (payload.guild_id, payload.message_id)) as cursor:
+            reaction_role_map = dict(await cursor.fetchall())
+ 
+        if not reaction_role_map:
             return
             
         emoji = str(payload.emoji)
-        reaction_role_map = self.client.reaction_role_messages[payload.message_id]
-
+ 
         if emoji in reaction_role_map:
             role_name = reaction_role_map[emoji]
             role = discord.utils.get(guild.roles, name=role_name)
             member = guild.get_member(payload.user_id)
-
+ 
             if role and member:
                 await member.add_roles(role)
                 log_action(f'Assigned {role.name} to {member}')
                 print(f'[reaction_roles.py] Assigned {role.name} to {member}')
-
+ 
     #
     # on_raw_reaction_remomve
     #   
     # All the early escapes are the exact same as on_raw_reaction_add
     # 
-
+ 
     @commands.Cog.listener()
     async def on_raw_reaction_remove(self, payload):
         
@@ -214,16 +206,22 @@ class reaction_roles(commands.Cog):
         if not guild:
             return
         
-        if not hasattr(self.client, 'reaction_role_messages'):
-            print(f"[reaction_roles.py] hasattr failed in on_raw_reaction_remove(). Check program for logic errors and/or restart the bot")
+        if not self.db:
+            print(f"[reaction_roles.py] self.db not set in on_raw_reaction_remove(). Check program for logic errors and/or restart the bot")
             return 
         
-        if payload.message_id not in self.client.reaction_role_messages:
+        # NEW: same query swap as on_raw_reaction_add.
+        async with self.db.execute("""
+            SELECT emoji, role_name FROM reaction_roles
+            WHERE guild_id = ? AND message_id = ?
+        """, (payload.guild_id, payload.message_id)) as cursor:
+            reaction_role_map = dict(await cursor.fetchall())
+ 
+        if not reaction_role_map:
             return
             
         emoji = str(payload.emoji)
-        reaction_role_map = self.client.reaction_role_messages[payload.message_id]
-
+ 
         if emoji in reaction_role_map:
             role_name = reaction_role_map[emoji]
             role = discord.utils.get(guild.roles, name=role_name)
@@ -233,6 +231,6 @@ class reaction_roles(commands.Cog):
                 await member.remove_roles(role)
                 log_action(f'Removed {role.name} to {member}')
                 print(f"[reaction_roles.py] Removed {role_name} from {member}")
-
+ 
 async def setup(client):
     await client.add_cog(reaction_roles(client))
