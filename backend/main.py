@@ -134,10 +134,11 @@ def update_stats():
 # ======================================
 # /level command to print XP and Level
 @client.command()
+@commands.guild_only()
 async def level(ctx):
     user_id = str(ctx.author.id)
-    xp, level = await lvl.print_level(user_id)
-    req_xp = await lvl.req_xp(user_id)
+    xp, level = await lvl.print_level(ctx.guild.id, user_id)
+    req_xp = await lvl.req_xp(ctx.guild.id, user_id)
 
     # creating a embed
     embed = discord.Embed(title = f"{ctx.author.display_name}'s Level Info", color=discord.Color.blue())
@@ -153,8 +154,9 @@ async def level(ctx):
 
 
 @client.command()
+@commands.guild_only()
 async def leaderboard(ctx):
-    top_users = await lvl.Leaderboard(limit=10)  # fetch top 10
+    top_users = await lvl.Leaderboard(ctx.guild.id, limit=10)  # fetch top 10
 
     if not top_users:
         await ctx.send("No users found in the leaderboard.")
@@ -176,7 +178,7 @@ async def leaderboard(ctx):
 @client.command()
 @has_permissions(administrator=True)
 async def reset(ctx, member: discord.Member):
-    await lvl.reset_level(member.id)
+    await lvl.reset_level(ctx.guild.id, str(member.id))
     await ctx.send(f"{member.mention}'s level has been reset!")
 
 @reset.error
@@ -197,9 +199,13 @@ async def on_message(message):
         await client.process_commands(message)
         return
 
+    # DMs have no server, so there is no XP to track
+    if message.guild is None:
+        return
+
     # fetch the user's id 
     UserId = str(message.author.id)
-    prev_lvl, curr_lvl = await lvl.add_xp(UserId, 10)
+    prev_lvl, curr_lvl = await lvl.add_xp(message.guild.id, UserId, 10)
 
     # sends a notification to user once leveled up
     await lvl.check_levelup(message, prev_lvl, curr_lvl)
@@ -214,14 +220,14 @@ async def on_message(message):
 async def on_member_join(member):
     # add user_id to the datbase on join
     user_id = str(member.id)
-    await lvl.auto_user(user_id)
+    await lvl.auto_user(member.guild.id, user_id)
     await member.send()
 
 # When auto delete user from DB upon leaving server
 @client.event
 async def on_member_remove(member):
     user_id = str(member.id)
-    await lvl.auto_delete(user_id)
+    await lvl.auto_delete(member.guild.id, user_id)
     print(f"{member.display_name} has left the server.")
     await member.send()
 
@@ -235,7 +241,7 @@ async def on_member_remove(member):
 async def kick(ctx, member: discord.Member, *, reason=None):
     user_id = str(member.id)
     await member.kick(reason=reason)
-    await lvl.auto_delete(user_id)
+    await lvl.auto_delete(ctx.guild.id, user_id)
     await ctx.send(f'{member} has been kicked.')
     
 @kick.error
@@ -247,7 +253,7 @@ async def kick_error(ctx, error):
 @has_permissions(ban_members=True)
 async def ban(ctx, member: discord.Member, *, reason=None):
     user_id = str(member.id)
-    await lvl.auto_delete(user_id)
+    await lvl.auto_delete(ctx.guild.id, user_id)
     await member.ban(reason=reason)
     await ctx.send(f'{member} has been banned.')
 

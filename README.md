@@ -1,19 +1,11 @@
 
-# Nimbus Discord Bot
-
-This is a simple discord bot written for our CPSC 362 Software Engineering course at CSUF, using discord.py.
-
-### Documentation
-
-[Google Slides](https://docs.google.com/presentation/d/17DJmoD6WFfxd9AiNUDRIPs4ZdAONSKlM_zMwWavG3Ds/edit?usp=sharing) presentation
+# Discord Bot
+This is a simple discord bot running on Python 3. This bot is for my friends and I to mess around with.  
 
 ## Features
-
 - Reaction Roles
 - Music Player
 - Leveling System
-- Anti-Spam & Anti-Mention Spam
-- Bad language checks
 
 ## Usage
 
