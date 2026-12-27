@@ -4,9 +4,9 @@
 # Also provides an API. 
 from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
-import json
 import os
-from config import API_HOST, API_PORT, LOG_PATH
+import sqlite3
+from config import API_HOST, API_PORT, LOG_DB_PATH
 
 app = Flask(
     __name__,
@@ -49,11 +49,12 @@ def get_bot_stats():
 @app.route('/api/recent-actions')
 def get_recent_actions():
     try:
-        with open(LOG_PATH, 'r') as f:
-            actions = json.load(f)
-        return jsonify(actions[-5:])
-    except FileNotFoundError:
-        return jsonify([])
+        db = sqlite3.connect(f"{LOG_DB_PATH.as_uri()}?mode=ro", uri=True)
+        rows = db.execute("SELECT message, time FROM actions ORDER BY id DESC LIMIT 5").fetchall()
+        db.close()
+    except sqlite3.OperationalError:  # nothing logged yet
+        rows = []
+    return jsonify([{"message": message, "time": time} for message, time in reversed(rows)])
 
 # =================================
 # React Dashboard

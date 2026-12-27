@@ -90,7 +90,7 @@ class moderation(commands.Cog):
         for bad_word in self.bad_words:
             if bad_word in msglower:
                 await message.delete()
-                self.client.dispatch('log_action', f'Removed {message.author} message for bad language.')
+                self.client.dispatch('log_action', message.guild.id, f'Removed {message.author} message for bad language.')
                 await message.channel.send(f"{message.author.mention}, please use kinder language.", delete_after=10)
                 return
             
@@ -117,7 +117,7 @@ class moderation(commands.Cog):
 
             self.load_bad_words()
 
-            self.client.dispatch('log_action', f'Bad word {msglower} added')
+            self.client.dispatch('log_action', interaction.guild_id, f'Bad word {msglower} added')
             await interaction.response.send_message(f"Success! Your bad word has been added to the dictionary!", ephemeral=True)
             
         
@@ -154,7 +154,7 @@ class moderation(commands.Cog):
 
         self.load_bad_words()
         
-        self.client.dispatch('log_action', f'Bad word {msglower} removed')
+        self.client.dispatch('log_action', interaction.guild_id, f'Bad word {msglower} removed')
         await interaction.response.send_message(f"Success! Your bad word has been removed from the dictionary!", ephemeral=True)
 
 
@@ -185,7 +185,7 @@ class moderation(commands.Cog):
                 await message.author.timeout(timedelta(minutes=config.SPAM_TIMEOUT_MINUTES), reason = "Spamming")
 
                 # Too many violations - could timeout/kick/ban here
-                self.client.dispatch('log_action', f'Warned {message.author} for spamming')
+                self.client.dispatch('log_action', message.guild.id, f'Warned {message.author} for spamming')
                 await message.channel.send(f"{message.author.mention} has been warned for excessive spam violations!", delete_after=10)
 
 
@@ -215,7 +215,7 @@ class moderation(commands.Cog):
             if violations_check:
                for channel in message.guild.text_channels:
                    await channel.set_permissions(message.author, send_messages=False, reason="Spamming @everyone/@here, possible compromised account?")
-            self.client.dispatch('log_action', f'Muted {message.author} for mention spamming')
+            self.client.dispatch('log_action', message.guild.id, f'Muted {message.author} for mention spamming')
             await message.channel.send(f"{message.author.mention} has been muted for spamming mass mentions. Contact an admin for reinstatement.")
     
 
@@ -249,6 +249,7 @@ class moderation(commands.Cog):
     @commands.has_permissions(kick_members=True)
     async def kick(self, ctx, member: discord.Member, *, reason=None):
         await member.kick(reason=reason)
+        self.client.dispatch('log_action', ctx.guild.id, f'{ctx.author} kicked {member}. Reason: {reason}')
         await ctx.send(f'{member} has been kicked.')
 
     @kick.error
@@ -260,6 +261,7 @@ class moderation(commands.Cog):
     @commands.has_permissions(ban_members=True)
     async def ban(self, ctx, member: discord.Member, *, reason=None):
         await member.ban(reason=reason)
+        self.client.dispatch('log_action', ctx.guild.id, f'{ctx.author} banned {member}. Reason: {reason}')
         await ctx.send(f'{member} has been banned.')
 
     @ban.error

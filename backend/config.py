@@ -12,7 +12,7 @@ DATA_DIR = BACKEND_DIR / "data"
 DATA_DIR.mkdir(exist_ok=True)
 
 # Written by cogs/activity_log.py, read by api.py
-LOG_PATH = DATA_DIR / "logs.json"
+LOG_DB_PATH = DATA_DIR / "activity_log.db"
 
 load_dotenv(BACKEND_DIR / ".env")
 
@@ -45,6 +45,9 @@ MENTION_MESSAGES = number("MENTION_MESSAGES", 3)
 MENTION_SECONDS = number("MENTION_SECONDS", 10)
 MENTION_STRIKES = number("MENTION_STRIKES", 2)
 MENTION_STRIKE_SECONDS = number("MENTION_STRIKE_SECONDS", 120)
+
+# Activity log
+LOG_DAYS = number("LOG_DAYS", 90)
 
 # Dashboard
 API_HOST = os.getenv("API_HOST") or "0.0.0.0"

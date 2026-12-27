@@ -186,6 +186,7 @@ class Leveling(commands.Cog):
     @has_permissions(administrator=True)
     async def reset(self, ctx, member: discord.Member):
         await reset_level(ctx.guild.id, str(member.id))
+        self.bot.dispatch('log_action', ctx.guild.id, f"{ctx.author} reset {member}'s level")
         await ctx.send(f"{member.mention}'s level has been reset!")
 
     @reset.error

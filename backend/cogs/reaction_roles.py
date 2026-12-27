@@ -74,7 +74,7 @@ class reaction_roles(commands.Cog):
         message = await interaction.channel.send(embed=embed)
 
  
-        self.client.dispatch('log_action', f'Created new reaction roles instance with message {message.id}')
+        self.client.dispatch('log_action', interaction.guild_id, f'Created new reaction roles instance with message {message.id}')
         await interaction.followup.send(
             f"Reaction role message created!\n"
             f"Message ID: `{message.id}`\n\n"
@@ -122,7 +122,7 @@ class reaction_roles(commands.Cog):
             """, (interaction.guild_id, msg_id, emoji, role.name))
             await self.db.commit()
  
-            self.client.dispatch('log_action', f'Added an emoji for {role.mention} to {message_id}')
+            self.client.dispatch('log_action', interaction.guild_id, f'Added an emoji for {role.mention} to {message_id}')
             await interaction.response.send_message(f"Successfully added {emoji} -> {role.mention}", ephemeral=True)
  
         # Wrong message ID
@@ -185,7 +185,7 @@ class reaction_roles(commands.Cog):
  
             if role and member:
                 await member.add_roles(role)
-                self.client.dispatch('log_action', f'Assigned {role.name} to {member}')
+                self.client.dispatch('log_action', payload.guild_id, f'Assigned {role.name} to {member}')
                 print(f'[reaction_roles.py] Assigned {role.name} to {member}')
  
     #
@@ -227,7 +227,7 @@ class reaction_roles(commands.Cog):
             
             if role and member:
                 await member.remove_roles(role)
-                self.client.dispatch('log_action', f'Removed {role.name} to {member}')
+                self.client.dispatch('log_action', payload.guild_id, f'Removed {role.name} to {member}')
                 print(f"[reaction_roles.py] Removed {role_name} from {member}")
  
 async def setup(client):
