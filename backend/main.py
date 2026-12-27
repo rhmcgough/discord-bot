@@ -1,6 +1,6 @@
 import os
 import discord
-import flask_app
+import api
 from threading import Thread
 from discord.ext import commands
 from dotenv import load_dotenv
@@ -51,7 +51,7 @@ async def setup_hook():
 @client.event
 async def on_ready():
     # Send Stats to API. 
-    update_stats()
+    api.update_bot_stats(client)
     print(f"✅ Bot is live. Logged in as {client.user}")
 
 
@@ -76,47 +76,10 @@ async def forcesync(ctx):
 
 
 # ======================================
-# Flask Stats
-# ======================================
-# This just sends things to flask_app to send to the front end. 
-
-def update_stats():
-    guilds = [guild.name for guild in client.guilds]
-
-
-    user_count = sum(guild.member_count for guild in client.guilds)
-    
-    
-    status = str(client.status)
-    
-
-    voice_channels = []
-    for guild in client.guilds:
-        for channel in guild.voice_channels:
-            voice_channels.append(f"{guild.name}: {channel.name}")
-
-
-    text_channels = []
-    for guild in client.guilds:
-        for channel in guild.text_channels:
-            text_channels.append(f"{guild.name}: {channel.name}")
-    
-
-    roles = []
-    for guild in client.guilds:
-        for role in guild.roles:
-            if role.name != "@everyone":
-                roles.append(f"{guild.name}: {role.name}")
-    
-    # Send to flask_app
-    flask_app.update_bot_stats(guilds, user_count, status, voice_channels, text_channels, roles)
-
-
-# ======================================
 # Entry Point (please don't touch this!)
 # ======================================
 if __name__ == "__main__":
-    flask_thread = Thread(target=flask_app.run_flask)
+    flask_thread = Thread(target=api.run_flask)
     flask_thread.daemon = True
     flask_thread.start()
     

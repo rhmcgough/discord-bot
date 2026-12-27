@@ -1,11 +1,12 @@
-# flask_app.py
+# api.py
 #
 # Starts the dashboard for people to see bot data.
 # Also provides an API. 
-from flask import Flask, render_template, jsonify, request, send_from_directory
+from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
 import json
 import os
+from config import LOG_PATH
 
 app = Flask(
     __name__,
@@ -31,13 +32,15 @@ bot_stats = {
 }
 
 
-def update_bot_stats(guilds, user_count, status, voice_channels, text_channels, roles):
-    bot_stats['guilds'] = guilds
-    bot_stats['users'] = user_count
-    bot_stats['status'] = status
-    bot_stats['voice-channels'] = voice_channels
-    bot_stats['text-channels'] = text_channels
-    bot_stats['roles'] = roles
+# Called by main.py to pass the bot's current state to the dashboard.
+def update_bot_stats(client):
+    bot_stats['guilds'] = [guild.name for guild in client.guilds]
+    bot_stats['users'] = sum(guild.member_count for guild in client.guilds)
+    bot_stats['status'] = str(client.status)
+    bot_stats['voice-channels'] = [f"{guild.name}: {channel.name}" for guild in client.guilds for channel in guild.voice_channels]
+    bot_stats['text-channels'] = [f"{guild.name}: {channel.name}" for guild in client.guilds for channel in guild.text_channels]
+    bot_stats['roles'] = [f"{guild.name}: {role.name}" for guild in client.guilds for role in guild.roles if role.name != "@everyone"]
+
 
 @app.route('/api/bot-stats')
 def get_bot_stats():    
@@ -47,7 +50,7 @@ def get_bot_stats():
 @app.route('/api/recent-actions')
 def get_recent_actions():
     try:
-        with open('data/logs.json', 'r') as f:
+        with open(LOG_PATH, 'r') as f:
             actions = json.load(f)
         return jsonify(actions[-5:])
     except FileNotFoundError:

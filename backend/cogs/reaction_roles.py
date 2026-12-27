@@ -6,12 +6,11 @@
 import discord
 from discord import app_commands
 from discord.ext import commands
-from actionlogger import log_action
 import aiosqlite  # NEW: replaces json -- this is the async SQLite driver
-import os
+from config import DATA_DIR
 
 
-DB_PATH = 'data/reaction_roles.db'  # NEW: SQLite file instead of reaction_roles.json
+DB_PATH = DATA_DIR / 'reaction_roles.db'  # NEW: SQLite file instead of reaction_roles.json
  
  
 class reaction_roles(commands.Cog):
@@ -22,7 +21,6 @@ class reaction_roles(commands.Cog):
 
     # Loading cog here. Changed to this to ensure that the DB opens safely. 
     async def cog_load(self):
-        os.makedirs('data', exist_ok=True)
         self.db = await aiosqlite.connect(DB_PATH)
 
 
@@ -76,7 +74,7 @@ class reaction_roles(commands.Cog):
         message = await interaction.channel.send(embed=embed)
 
  
-        log_action(f'Created new reaction roles instance with message {message.id}')
+        self.client.dispatch('log_action', f'Created new reaction roles instance with message {message.id}')
         await interaction.followup.send(
             f"Reaction role message created!\n"
             f"Message ID: `{message.id}`\n\n"
@@ -124,7 +122,7 @@ class reaction_roles(commands.Cog):
             """, (interaction.guild_id, msg_id, emoji, role.name))
             await self.db.commit()
  
-            log_action(f'Added an emoji for {role.mention} to {message_id}')
+            self.client.dispatch('log_action', f'Added an emoji for {role.mention} to {message_id}')
             await interaction.response.send_message(f"Successfully added {emoji} -> {role.mention}", ephemeral=True)
  
         # Wrong message ID
@@ -187,7 +185,7 @@ class reaction_roles(commands.Cog):
  
             if role and member:
                 await member.add_roles(role)
-                log_action(f'Assigned {role.name} to {member}')
+                self.client.dispatch('log_action', f'Assigned {role.name} to {member}')
                 print(f'[reaction_roles.py] Assigned {role.name} to {member}')
  
     #
@@ -229,7 +227,7 @@ class reaction_roles(commands.Cog):
             
             if role and member:
                 await member.remove_roles(role)
-                log_action(f'Removed {role.name} to {member}')
+                self.client.dispatch('log_action', f'Removed {role.name} to {member}')
                 print(f"[reaction_roles.py] Removed {role_name} from {member}")
  
 async def setup(client):

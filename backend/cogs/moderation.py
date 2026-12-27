@@ -2,7 +2,9 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 from datetime import timedelta
-from actionlogger import log_action
+from config import DATA_DIR
+
+BAD_WORDS_PATH = DATA_DIR / 'bad_words.txt'
 
 
 class moderation(commands.Cog):
@@ -51,7 +53,7 @@ class moderation(commands.Cog):
     def load_bad_words(self):
         try:
             bad_words = []
-            with open('data/bad_words.txt', 'r', encoding='utf-8') as f:
+            with open(BAD_WORDS_PATH, 'r', encoding='utf-8') as f:
                 bad_words = [
                     line.strip()
                     for line in f
@@ -70,7 +72,7 @@ class moderation(commands.Cog):
             self.bad_words = []
             template = "# List"
 
-            with open('data/bad_words.txt', 'w', encoding='utf-8') as f:
+            with open(BAD_WORDS_PATH, 'w', encoding='utf-8') as f:
                 f.write(template)
     
 
@@ -88,7 +90,7 @@ class moderation(commands.Cog):
         for bad_word in self.bad_words:
             if bad_word in msglower:
                 await message.delete()
-                log_action(f'Removed {message.author} message for bad language.')
+                self.client.dispatch('log_action', f'Removed {message.author} message for bad language.')
                 await message.channel.send(f"{message.author.mention}, please use kinder language.", delete_after=10)
                 return
             
@@ -110,12 +112,12 @@ class moderation(commands.Cog):
         if msglower not in self.bad_words:
             self.bad_words.append(msglower)
 
-            with open('data/bad_words.txt', 'a', encoding='utf-8') as f:
+            with open(BAD_WORDS_PATH, 'a', encoding='utf-8') as f:
                 f.write(f"{word}\n")
 
             self.load_bad_words()
 
-            log_action(f'Bad word {msglower} added')
+            self.client.dispatch('log_action', f'Bad word {msglower} added')
             await interaction.response.send_message(f"Success! Your bad word has been added to the dictionary!", ephemeral=True)
             
         
@@ -145,14 +147,14 @@ class moderation(commands.Cog):
         
         self.bad_words.remove(msglower)
         
-        with open('data/bad_words.txt', 'w', encoding='utf-8') as f:
+        with open(BAD_WORDS_PATH, 'w', encoding='utf-8') as f:
             f.write("# Bad words\n")
             for w in self.bad_words:
                 f.write(f"{w}\n")
 
         self.load_bad_words()
         
-        log_action(f'Bad word {msglower} removed')
+        self.client.dispatch('log_action', f'Bad word {msglower} removed')
         await interaction.response.send_message(f"Success! Your bad word has been removed from the dictionary!", ephemeral=True)
 
 
@@ -183,7 +185,7 @@ class moderation(commands.Cog):
                 await message.author.timeout(timedelta(minutes = 1), reason = "Spamming")
 
                 # Too many violations - could timeout/kick/ban here
-                log_action(f'Warned {message.author} for spamming')
+                self.client.dispatch('log_action', f'Warned {message.author} for spamming')
                 await message.channel.send(f"{message.author.mention} has been warned for excessive spam violations!", delete_after=10)
 
 
@@ -213,7 +215,7 @@ class moderation(commands.Cog):
             if violations_check:
                for channel in message.guild.text_channels:
                    await channel.set_permissions(message.author, send_messages=False, reason="Spamming @everyone/@here, possible compromised account?")
-            log_action(f'Muted {message.author} for mention spamming')
+            self.client.dispatch('log_action', f'Muted {message.author} for mention spamming')
             await message.channel.send(f"{message.author.mention} has been muted for spamming mass mentions. Contact an admin for reinstatement.")
     
 
@@ -237,6 +239,33 @@ class moderation(commands.Cog):
         await self.check_mention_spam(message)
 
         await self.check_bad_words(message)
+
+
+# =================================
+# Kick + Ban
+# =================================
+
+    @commands.command()
+    @commands.has_permissions(kick_members=True)
+    async def kick(self, ctx, member: discord.Member, *, reason=None):
+        await member.kick(reason=reason)
+        await ctx.send(f'{member} has been kicked.')
+
+    @kick.error
+    async def kick_error(self, ctx, error):
+        if isinstance(error, commands.MissingPermissions):
+            await ctx.send("Error: You do not have permission to kick people.")
+
+    @commands.command()
+    @commands.has_permissions(ban_members=True)
+    async def ban(self, ctx, member: discord.Member, *, reason=None):
+        await member.ban(reason=reason)
+        await ctx.send(f'{member} has been banned.')
+
+    @ban.error
+    async def ban_error(self, ctx, error):
+        if isinstance(error, commands.MissingPermissions):
+            await ctx.send("Error: You do not have permission to ban people.")
 
 
 async def setup(client):

@@ -1,9 +1,8 @@
-discord.py
+discord.py[voice]
 aiohttp
 python-dotenv
 aiosqlite
 yt_dlp
-PyNaCl
 flask
 flask_cors
 spotipy
