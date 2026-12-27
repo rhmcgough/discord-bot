@@ -2,23 +2,23 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 from datetime import timedelta
-from config import DATA_DIR
+import config
 
-BAD_WORDS_PATH = DATA_DIR / 'bad_words.txt'
+BAD_WORDS_PATH = config.DATA_DIR / 'bad_words.txt'
 
 
 class moderation(commands.Cog):
     def __init__(self, client):
         self.client = client
-        # SPAM: Allow 5 messages per 15 seconds per member
-        self.anti_spam = commands.CooldownMapping.from_cooldown(5, 15, commands.BucketType.member)
-        # SPAM Track violations: 3 violations in 60 seconds triggers action
-        self.too_many_violations = commands.CooldownMapping.from_cooldown(3, 60, commands.BucketType.member)
+        # SPAM: messages allowed per member
+        self.anti_spam = commands.CooldownMapping.from_cooldown(config.SPAM_MESSAGES, config.SPAM_SECONDS, commands.BucketType.member)
+        # SPAM Track violations: too many strikes triggers a timeout
+        self.too_many_violations = commands.CooldownMapping.from_cooldown(config.SPAM_STRIKES, config.SPAM_STRIKE_SECONDS, commands.BucketType.member)
 
-        # MENTIONS Track violations: 3 violations in 5 seconds
-        self.anti_mention_spam = commands.CooldownMapping.from_cooldown(3, 10, commands.BucketType.member)
-        # MENTIONS Track violations, 3 violations in 120 seconds triggers a cooldown. 
-        self.mention_violations = commands.CooldownMapping.from_cooldown(2, 120, commands.BucketType.member)
+        # MENTIONS: @everyone/@here allowed per member
+        self.anti_mention_spam = commands.CooldownMapping.from_cooldown(config.MENTION_MESSAGES, config.MENTION_SECONDS, commands.BucketType.member)
+        # MENTIONS Track violations: too many strikes triggers a mute
+        self.mention_violations = commands.CooldownMapping.from_cooldown(config.MENTION_STRIKES, config.MENTION_STRIKE_SECONDS, commands.BucketType.member)
         
         # data structure for bad words
         self.bad_words = None
@@ -182,7 +182,7 @@ class moderation(commands.Cog):
             
             if violations_check:
 
-                await message.author.timeout(timedelta(minutes = 1), reason = "Spamming")
+                await message.author.timeout(timedelta(minutes=config.SPAM_TIMEOUT_MINUTES), reason = "Spamming")
 
                 # Too many violations - could timeout/kick/ban here
                 self.client.dispatch('log_action', f'Warned {message.author} for spamming')

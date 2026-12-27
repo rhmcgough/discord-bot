@@ -6,7 +6,7 @@ from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
 import json
 import os
-from config import LOG_PATH
+from config import API_HOST, API_PORT, LOG_PATH
 
 app = Flask(
     __name__,
@@ -77,4 +77,4 @@ def serve(path):
 
 
 def run_flask():
-    app.run(host='0.0.0.0', port=8005, debug=False)
+    app.run(host=API_HOST, port=API_PORT, debug=False)

@@ -2,7 +2,7 @@ import aiosqlite
 import discord
 from discord.ext import commands
 from discord.ext.commands import has_permissions, MissingPermissions
-from config import DATA_DIR
+from config import COMMAND_PREFIX, DATA_DIR, XP_PER_MESSAGE
 
 DB_PATH = DATA_DIR / "level.db"
 
@@ -199,14 +199,14 @@ class Leveling(commands.Cog):
     async def on_message(self, message):
         if message.author == self.bot.user:
             return
-        if message.content.startswith("/"):
+        if message.content.startswith(COMMAND_PREFIX):
             return
         # DMs have no server, so there is no XP to track
         if message.guild is None:
             return
 
         user_id = str(message.author.id)
-        prev_lvl, curr_lvl = await add_xp(message.guild.id, user_id, 10)
+        prev_lvl, curr_lvl = await add_xp(message.guild.id, user_id, XP_PER_MESSAGE)
         await check_levelup(message, prev_lvl, curr_lvl)
 
     @commands.Cog.listener()

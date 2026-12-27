@@ -1,19 +1,14 @@
-import os
 import discord
 import api
 from threading import Thread
 from discord.ext import commands
-from dotenv import load_dotenv
-from config import BACKEND_DIR
+from config import BACKEND_DIR, COMMAND_PREFIX, DISABLED_COGS, DISCORD_TOKEN
 
 # ======================================
 # Configuration + Startup
 # ======================================
-load_dotenv()
-TOKEN = os.getenv("DISCORD_TOKEN")
-
-if TOKEN is None:
-    raise ValueError("No Token Found.")
+if not DISCORD_TOKEN:
+    raise SystemExit("No token found. Add DISCORD_TOKEN to backend/.env")
 
 
 intents = discord.Intents.default()
@@ -23,21 +18,22 @@ intents.guilds = True
 intents.members = True
 
 
-client = commands.Bot(command_prefix="/", intents=intents)
+client = commands.Bot(command_prefix=COMMAND_PREFIX, intents=intents)
 
 
 # Runs once, before the bot connects.
 @client.event
 async def setup_hook():
     # Load cogs
-    for filename in os.listdir(BACKEND_DIR / 'cogs'):
-        if filename.endswith('.py'):
-            cog_name = f'cogs.{filename[:-3]}'
-            try:
-                await client.load_extension(cog_name)
-                print(f'Loaded cog: {cog_name}')
-            except Exception as e:
-                print(f'Failed to load {cog_name}: {e}')
+    for path in sorted((BACKEND_DIR / 'cogs').glob('*.py')):
+        if path.stem in DISABLED_COGS:
+            print(f'Turned off: {path.stem}')
+            continue
+        try:
+            await client.load_extension(f'cogs.{path.stem}')
+            print(f'Loaded cog: {path.stem}')
+        except Exception as e:
+            print(f'Failed to load {path.stem}: {e}')
 
     # Sync slash commands
     try:
@@ -83,4 +79,4 @@ if __name__ == "__main__":
     flask_thread.daemon = True
     flask_thread.start()
     
-    client.run(TOKEN)
+    client.run(DISCORD_TOKEN)
