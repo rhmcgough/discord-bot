@@ -25,7 +25,6 @@ bot_stats = {
     "voice-channels": [],
     "text-channels": [],
     "roles": [],
-    "recent-actions": [],
     "users": 0,
     "status": "offline"
 

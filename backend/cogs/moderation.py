@@ -70,7 +70,7 @@ class moderation(commands.Cog):
         except FileNotFoundError: 
             print(f"[moderation.py] Warning: /data/bad_words.txt not found. Creating a new file in /data/.")
             self.bad_words = []
-            template = "# List"
+            template = "# List\n"
 
             with open(BAD_WORDS_PATH, 'w', encoding='utf-8') as f:
                 f.write(template)
