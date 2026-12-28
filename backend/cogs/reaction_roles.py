@@ -54,6 +54,8 @@ class reaction_roles(commands.Cog):
     # 
     # embeds a message and stores reaction emojis in a json file. 
     #
+    @app_commands.guild_only()
+    @app_commands.default_permissions(administrator=True)
     @app_commands.command(name="reactionrole", description="Create a custom roles embed")
     @app_commands.describe(
         title="Title of the embed",
@@ -88,6 +90,8 @@ class reaction_roles(commands.Cog):
     # You can use either the bot embed, or a user message. Use a bot embed for something permanent (i.e. colors)
     # and use this one for something temporary (games, attending events, etc.)
     #
+    @app_commands.guild_only()
+    @app_commands.default_permissions(administrator=True)
     @app_commands.command(name="addrole", description="Add an emoji-role pair to a reaction role message")
     @app_commands.describe(
         message_id="The ID of the reaction role message",
@@ -101,6 +105,11 @@ class reaction_roles(commands.Cog):
             await interaction.response.send_message("This command requires admin permissions.", ephemeral=True)
             return
         
+        # Stops admins giving themselves a role above their own
+        if interaction.user != interaction.guild.owner and role >= interaction.user.top_role:
+            await interaction.response.send_message("You can only add roles that are lower than your own.", ephemeral=True)
+            return
+
         try:
             msg_id = int(message_id)
  

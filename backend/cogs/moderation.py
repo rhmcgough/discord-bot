@@ -99,6 +99,8 @@ class moderation(commands.Cog):
     #
     # Make word. Adds a word to the dictionary.
     #
+    @app_commands.guild_only()
+    @app_commands.default_permissions(administrator=True)
     @app_commands.command(name="mkword", description="Add a bad word to the dictionary")
     async def mkword(self, interaction: discord.Interaction, word: str):
         if not interaction.user.guild_permissions.administrator:
@@ -129,6 +131,8 @@ class moderation(commands.Cog):
     #
     # removes a word from the dictionary
     #
+    @app_commands.guild_only()
+    @app_commands.default_permissions(administrator=True)
     @app_commands.command(name="rmword", description="Remove a bad word from the dictionary")
     async def rmword(self, interaction: discord.Interaction, word: str):
         if not interaction.user.guild_permissions.administrator:
@@ -245,9 +249,16 @@ class moderation(commands.Cog):
 # Kick + Ban
 # =================================
 
+    # Stops moderators using the bot on someone Discord wouldn't let them touch
+    def outranks(self, ctx, member):
+        return ctx.author == ctx.guild.owner or ctx.author.top_role > member.top_role
+
     @commands.command()
     @commands.has_permissions(kick_members=True)
     async def kick(self, ctx, member: discord.Member, *, reason=None):
+        if not self.outranks(ctx, member):
+            await ctx.send("Error: You can only kick people with a lower role than yours.")
+            return
         await member.kick(reason=reason)
         self.client.dispatch('log_action', ctx.guild.id, f'{ctx.author} kicked {member}. Reason: {reason}')
         await ctx.send(f'{member} has been kicked.')
@@ -260,6 +271,9 @@ class moderation(commands.Cog):
     @commands.command()
     @commands.has_permissions(ban_members=True)
     async def ban(self, ctx, member: discord.Member, *, reason=None):
+        if not self.outranks(ctx, member):
+            await ctx.send("Error: You can only ban people with a lower role than yours.")
+            return
         await member.ban(reason=reason)
         self.client.dispatch('log_action', ctx.guild.id, f'{ctx.author} banned {member}. Reason: {reason}')
         await ctx.send(f'{member} has been banned.')

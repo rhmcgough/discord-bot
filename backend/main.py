@@ -16,7 +16,12 @@ intents.guilds = True
 intents.members = True
 
 
-client = commands.Bot(command_prefix=COMMAND_PREFIX, intents=intents)
+client = commands.Bot(
+    command_prefix=COMMAND_PREFIX,
+    intents=intents,
+    # Song titles, usernames, etc. can't make the bot ping @everyone or a role
+    allowed_mentions=discord.AllowedMentions(everyone=False, roles=False),
+)
 
 
 # Runs once, before the bot connects.

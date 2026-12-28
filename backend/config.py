@@ -50,5 +50,6 @@ MENTION_STRIKE_SECONDS = number("MENTION_STRIKE_SECONDS", 120)
 LOG_DAYS = number("LOG_DAYS", 90)
 
 # Dashboard
-API_HOST = os.getenv("API_HOST") or "0.0.0.0"
+API_HOST = os.getenv("API_HOST") or "127.0.0.1"
 API_PORT = number("API_PORT", 8005)
+DASHBOARD_PASSWORD = os.getenv("DASHBOARD_PASSWORD")

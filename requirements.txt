@@ -1,4 +1,6 @@
-discord.py[voice]
+discord.py
+PyNaCl>=1.6.2
+davey
 aiohttp
 python-dotenv
 aiosqlite

@@ -2,12 +2,26 @@
 #
 # Serves the dashboard, and the API it gets its data from.
 # To add an endpoint, write a method and list it in cog_load().
+import hmac
 import aiosqlite
-from aiohttp import web
+from aiohttp import BasicAuth, web
 from discord.ext import commands
-from config import API_HOST, API_PORT, BACKEND_DIR, LOG_DB_PATH
+from config import API_HOST, API_PORT, BACKEND_DIR, DASHBOARD_PASSWORD, LOG_DB_PATH
 
 DASHBOARD_DIR = (BACKEND_DIR.parent / "frontend" / "dist").resolve()
+
+
+# Asks for the password on every request. Any username works.
+@web.middleware
+async def require_password(request, handler):
+    if DASHBOARD_PASSWORD:
+        try:
+            given = BasicAuth.decode(request.headers.get('Authorization', ''), 'utf-8').password
+        except ValueError:
+            given = ''
+        if not hmac.compare_digest(given.encode(), DASHBOARD_PASSWORD.encode()):
+            raise web.HTTPUnauthorized(headers={'WWW-Authenticate': 'Basic realm="Dashboard", charset="UTF-8"'})
+    return await handler(request)
 
 
 class Api(commands.Cog):
@@ -15,7 +29,10 @@ class Api(commands.Cog):
         self.client = client
 
     async def cog_load(self):
-        app = web.Application()
+        if API_HOST not in ('127.0.0.1', 'localhost', '::1') and not DASHBOARD_PASSWORD:
+            raise RuntimeError('set DASHBOARD_PASSWORD in backend/.env before opening the dashboard to your network')
+
+        app = web.Application(middlewares=[require_password])
         app.add_routes([
             web.get('/api/bot-stats', self.bot_stats),
             web.get('/api/recent-actions', self.recent_actions),

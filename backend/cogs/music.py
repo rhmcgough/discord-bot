@@ -16,6 +16,9 @@ ytdl_opts = {
     'quiet': True,
     'default_search': 'ytsearch',
     'noplaylist': True,
+    'playlist_items': '1',
+    # YouTube only. Otherwise /play could fetch private addresses on the host's network.
+    'allowed_extractors': ['youtube.*'],
 }
 ytdl = yt_dlp.YoutubeDL(ytdl_opts)
 
