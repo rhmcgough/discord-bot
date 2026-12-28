@@ -11,7 +11,7 @@ BACKEND_DIR = Path(__file__).resolve().parent
 DATA_DIR = BACKEND_DIR / "data"
 DATA_DIR.mkdir(exist_ok=True)
 
-# Written by cogs/activity_log.py, read by api.py
+# Written by cogs/activity_log.py, read by cogs/api.py
 LOG_DB_PATH = DATA_DIR / "activity_log.db"
 
 load_dotenv(BACKEND_DIR / ".env")

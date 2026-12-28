@@ -1,6 +1,5 @@
 discord.py[voice]
+aiohttp
 python-dotenv
 aiosqlite
 yt-dlp[default,deno]
-flask
-flask_cors

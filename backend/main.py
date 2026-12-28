@@ -1,6 +1,4 @@
 import discord
-import api
-from threading import Thread
 from discord.ext import commands
 from config import BACKEND_DIR, COMMAND_PREFIX, DISABLED_COGS, DISCORD_TOKEN
 
@@ -46,8 +44,6 @@ async def setup_hook():
 # Can run again whenever the bot reconnects.
 @client.event
 async def on_ready():
-    # Send Stats to API. 
-    api.update_bot_stats(client)
     print(f"✅ Bot is live. Logged in as {client.user}")
 
 
@@ -75,8 +71,4 @@ async def forcesync(ctx):
 # Entry Point (please don't touch this!)
 # ======================================
 if __name__ == "__main__":
-    flask_thread = Thread(target=api.run_flask)
-    flask_thread.daemon = True
-    flask_thread.start()
-    
     client.run(DISCORD_TOKEN)
